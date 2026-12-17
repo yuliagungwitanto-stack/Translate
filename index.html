@@ -986,6 +986,23 @@
                     isCamera: true,
                     imagePreview: thumbDataUrl
                 };
+
+                history.push(newItem);
+                saveHistory();
+                appendChatPairToDOM(newItem);
+                scrollToBottom();
+
+                if (autoSpeak) {
+                    speakText(encodeURIComponent(translatedText), targetLangCode);
+                }
+
+            } catch (error) {
+                loadingEl.remove();
+                showToast('Gagal memproses foto: ' + (error.message || 'Coba lagi'), true);
+                console.error(error);
+            }
+        });
+
         // Inisialisasi Speech-to-Text (Input Voice Note Real-Time)
         function initSpeechRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
