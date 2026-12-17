@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -82,6 +83,11 @@
             </div>
             
             <div class="flex items-center gap-1.5">
+                <!-- Pilihan Suara Cewek / Cowok -->
+                <button id="toggleVoiceGenderBtn" title="Ganti Suara Cewek/Cowok" class="px-2 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition-colors flex items-center gap-1 text-[11px] font-semibold">
+                    <i id="voiceGenderIcon" class="ph-fill ph-gender-female text-sm"></i>
+                    <span id="voiceGenderText">Cewek</span>
+                </button>
                 <!-- Toggle Auto-Play Suara -->
                 <button id="toggleAutoSpeakBtn" title="Putar Suara Otomatis" class="p-2 rounded-lg bg-white/15 hover:bg-white/25 transition-colors flex items-center gap-1 text-xs font-medium">
                     <i id="autoSpeakIcon" class="ph-fill ph-speaker-high text-base"></i>
@@ -253,6 +259,9 @@
         const toggleAutoSpeakBtn = document.getElementById('toggleAutoSpeakBtn');
         const autoSpeakIcon = document.getElementById('autoSpeakIcon');
         const autoSpeakText = document.getElementById('autoSpeakText');
+        const toggleVoiceGenderBtn = document.getElementById('toggleVoiceGenderBtn');
+        const voiceGenderIcon = document.getElementById('voiceGenderIcon');
+        const voiceGenderText = document.getElementById('voiceGenderText');
         const micHelpModal = document.getElementById('micHelpModal');
         const micHelpLocalFile = document.getElementById('micHelpLocalFile');
         const micHelpBrowser = document.getElementById('micHelpBrowser');
@@ -339,13 +348,36 @@
 
         // State Aplikasi
         const STORAGE_KEY = 'kebek_translate_history';
+        const VOICE_GENDER_KEY = 'kebek_translate_voice_gender';
         let history = [];
         let autoSpeak = true;
+        let voiceGender = localStorage.getItem(VOICE_GENDER_KEY) || 'female'; // 'female' atau 'male'
         let isRecording = false;
         let recognition = null;
 
+        // Perbarui tampilan tombol pilihan suara
+        function updateVoiceGenderUI() {
+            if (!voiceGenderIcon || !voiceGenderText) return;
+            if (voiceGender === 'male') {
+                voiceGenderIcon.className = 'ph-fill ph-gender-male text-sm';
+                voiceGenderText.textContent = 'Cowok';
+            } else {
+                voiceGenderIcon.className = 'ph-fill ph-gender-female text-sm';
+                voiceGenderText.textContent = 'Cewek';
+            }
+        }
+
+        // Event klik ganti suara Cewek / Cowok
+        toggleVoiceGenderBtn.addEventListener('click', () => {
+            voiceGender = voiceGender === 'female' ? 'male' : 'female';
+            localStorage.setItem(VOICE_GENDER_KEY, voiceGender);
+            updateVoiceGenderUI();
+            showToast(voiceGender === 'male' ? 'Suara diubah ke Cowok' : 'Suara diubah ke Cewek');
+        });
+
         // Inisialisasi
         window.onload = () => {
+            updateVoiceGenderUI();
             loadHistory();
             initSpeechRecognition();
             // Coba aktifkan mikrofon secara otomatis saat aplikasi dibuka
@@ -601,7 +633,36 @@
             window.speechSynthesis.cancel(); // Hentikan suara sebelumnya
             const utterance = new SpeechSynthesisUtterance(text);
             utterance.lang = langCode;
-            utterance.rate = 0.95; // Sedikit lebih jelas
+
+            // Cari suara cewek/cowok yang tersedia di perangkat HP
+            const voices = window.speechSynthesis.getVoices();
+            const langPrefix = langCode.split('-')[0].toLowerCase();
+            const langVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
+
+            const maleKeywords = ['male', 'pria', 'cowok', 'man', 'david', 'mark', 'daniel', 'alex', 'ardi', 'budi', 'google uk english male'];
+            const femaleKeywords = ['female', 'wanita', 'cewek', 'woman', 'samantha', 'zira', 'victoria', 'karen', 'gadis', 'siti', 'google uk english female'];
+
+            const keywords = voiceGender === 'male' ? maleKeywords : femaleKeywords;
+            let selectedVoice = langVoices.find(v => keywords.some(k => v.name.toLowerCase().includes(k)));
+
+            if (selectedVoice) {
+                utterance.voice = selectedVoice;
+                utterance.pitch = 1.0;
+                utterance.rate = 0.95;
+            } else {
+                // Jika HP hanya punya 1 suara bawaan untuk bahasa tersebut, sesuaikan nada (pitch)
+                if (langVoices.length > 0) {
+                    utterance.voice = langVoices[0];
+                }
+                if (voiceGender === 'male') {
+                    utterance.pitch = 0.72; // Nada lebih berat (cowok)
+                    utterance.rate = 0.92;
+                } else {
+                    utterance.pitch = 1.18; // Nada lebih lembut/tinggi (cewek)
+                    utterance.rate = 0.98;
+                }
+            }
+
             window.speechSynthesis.speak(utterance);
         };
 
@@ -925,25 +986,7 @@
                     isCamera: true,
                     imagePreview: thumbDataUrl
                 };
-
-                history.push(newItem);
-                saveHistory();
-                appendChatPairToDOM(newItem);
-                scrollToBottom();
-
-                // Putar suara otomatis jika diaktifkan
-                if (autoSpeak) {
-                    speakText(encodeURIComponent(translatedText), targetLangCode);
-                }
-
-            } catch (error) {
-                loadingEl.remove();
-                showToast('Gagal memproses foto: ' + (error.message || 'Coba lagi'), true);
-                console.error(error);
-            }
-        });
-
-        // Inisialisasi Speech-to-Text (Input Voice Note)
+        // Inisialisasi Speech-to-Text (Input Voice Note Real-Time)
         function initSpeechRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRecognition) {
@@ -953,7 +996,8 @@
             }
 
             recognition = new SpeechRecognition();
-            recognition.continuous = false;
+            // Aktifkan mode continuous agar bisa menerjemahkan kalimat demi kalimat secara real-time
+            recognition.continuous = true;
             recognition.interimResults = true;
 
             recognition.onstart = () => {
@@ -964,13 +1008,30 @@
             };
 
             recognition.onresult = (event) => {
-                let transcript = '';
+                let interimTranscript = '';
+                let finalTranscript = '';
+
                 for (let i = event.resultIndex; i < event.results.length; i++) {
-                    transcript += event.results[i][0].transcript;
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
                 }
-                textInput.value = transcript;
-                textInput.style.height = 'auto';
-                textInput.style.height = (textInput.scrollHeight) + 'px';
+
+                // Tampilkan teks sementara di kotak input saat pengguna masih berbicara
+                if (interimTranscript) {
+                    textInput.value = interimTranscript;
+                    textInput.style.height = 'auto';
+                    textInput.style.height = (textInput.scrollHeight) + 'px';
+                }
+
+                // Begitu satu kalimat selesai diucapkan (final), langsung terjemahkan saat itu juga!
+                if (finalTranscript.trim().length > 0) {
+                    textInput.value = finalTranscript.trim();
+                    handleTranslate(true);
+                }
             };
 
             recognition.onerror = (event) => {
@@ -986,7 +1047,7 @@
 
             recognition.onend = () => {
                 stopRecordingUI();
-                // Otomatis terjemahkan setelah selesai bicara jika ada teks
+                // Jika masih ada sisa teks yang belum diterjemahkan saat mic berhenti
                 if (textInput.value.trim().length > 0) {
                     handleTranslate(true);
                 }
@@ -1018,3 +1079,4 @@
     </script>
 </body>
 </html>
+```
