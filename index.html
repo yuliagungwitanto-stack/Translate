@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -67,7 +68,7 @@
     <div class="w-full h-full bg-white flex flex-col overflow-hidden">
         
         <!-- Header -->
-        <header class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-3.5 py-2.5 shadow-md z-10 flex items-center justify-between">
+        <header class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-3.5 py-2.5 shadow-md z-50 relative flex items-center justify-between">
             <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center shadow-inner">
                     <i class="ph-bold ph-translate text-lg"></i>
@@ -82,6 +83,27 @@
             </div>
             
             <div class="flex items-center gap-1.5">
+                <!-- Pilihan Kecepatan Suara (Slider Vertikal) -->
+                <div class="relative">
+                    <button id="toggleVoiceSpeedBtn" title="Atur Kecepatan Suara" class="px-2 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition-colors flex items-center gap-1 text-[11px] font-semibold">
+                        <i class="ph-bold ph-gauge text-sm"></i>
+                        <span id="voiceSpeedText">1x</span>
+                    </button>
+                    <!-- Popover Slider Vertikal -->
+                    <div id="voiceSpeedPanel" class="hidden absolute right-0 top-full mt-2 bg-white text-slate-700 rounded-2xl shadow-xl border border-slate-200 p-3 w-20 flex flex-col items-center gap-2 z-[9999]">
+                        <span class="text-[10px] font-bold text-indigo-600">Cepat</span>
+                        <div class="relative h-32 w-8 flex items-center justify-center">
+                            <!-- Garis Penanda Tengah (Normal 1x) -->
+                            <div class="absolute w-6 h-[2px] bg-indigo-300 top-1/2 -translate-y-1/2 pointer-events-none rounded-full"></div>
+                            <input id="voiceSpeedSlider" type="range" min="0.5" max="1.5" step="0.05" value="1"
+                                class="w-32 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600 -rotate-90">
+                        </div>
+                        <span class="text-[10px] font-bold text-slate-500">Lambat</span>
+                        <button id="resetVoiceSpeedBtn" class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-md w-full text-center transition-colors">
+                            Normal
+                        </button>
+                    </div>
+                </div>
                 <!-- Pilihan Suara Cewek / Cowok -->
                 <button id="toggleVoiceGenderBtn" title="Ganti Suara Cewek/Cowok" class="px-2 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition-colors flex items-center gap-1 text-[11px] font-semibold">
                     <i id="voiceGenderIcon" class="ph-fill ph-gender-female text-sm"></i>
@@ -258,6 +280,11 @@
         const toggleAutoSpeakBtn = document.getElementById('toggleAutoSpeakBtn');
         const autoSpeakIcon = document.getElementById('autoSpeakIcon');
         const autoSpeakText = document.getElementById('autoSpeakText');
+        const toggleVoiceSpeedBtn = document.getElementById('toggleVoiceSpeedBtn');
+        const voiceSpeedText = document.getElementById('voiceSpeedText');
+        const voiceSpeedPanel = document.getElementById('voiceSpeedPanel');
+        const voiceSpeedSlider = document.getElementById('voiceSpeedSlider');
+        const resetVoiceSpeedBtn = document.getElementById('resetVoiceSpeedBtn');
         const toggleVoiceGenderBtn = document.getElementById('toggleVoiceGenderBtn');
         const voiceGenderIcon = document.getElementById('voiceGenderIcon');
         const voiceGenderText = document.getElementById('voiceGenderText');
@@ -348,11 +375,53 @@
         // State Aplikasi
         const STORAGE_KEY = 'kebek_translate_history';
         const VOICE_GENDER_KEY = 'kebek_translate_voice_gender';
+        const VOICE_SPEED_KEY = 'kebek_translate_voice_speed';
         let history = [];
         let autoSpeak = true;
         let voiceGender = localStorage.getItem(VOICE_GENDER_KEY) || 'female'; // 'female' atau 'male'
+        let voiceSpeed = parseFloat(localStorage.getItem(VOICE_SPEED_KEY));
+        if (isNaN(voiceSpeed) || voiceSpeed < 0.5 || voiceSpeed > 1.5) voiceSpeed = 1.0;
         let isRecording = false;
         let recognition = null;
+
+        // Perbarui tampilan tombol & slider kecepatan suara
+        function updateVoiceSpeedUI() {
+            if (voiceSpeedText) {
+                const formatted = Number.isInteger(voiceSpeed) ? `${voiceSpeed}x` : `${voiceSpeed.toFixed(2).replace(/\.?0+$/, '')}x`;
+                voiceSpeedText.textContent = formatted;
+            }
+            if (voiceSpeedSlider) {
+                voiceSpeedSlider.value = String(voiceSpeed);
+            }
+        }
+
+        // Buka / tutup panel slider vertikal kecepatan suara
+        toggleVoiceSpeedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            voiceSpeedPanel.classList.toggle('hidden');
+        });
+
+        // Tutup panel jika klik di luar area panel
+        document.addEventListener('click', (e) => {
+            if (!voiceSpeedPanel.classList.contains('hidden') && !voiceSpeedPanel.contains(e.target) && !toggleVoiceSpeedBtn.contains(e.target)) {
+                voiceSpeedPanel.classList.add('hidden');
+            }
+        });
+
+        // Update kecepatan suara saat slider digeser ke atas / ke bawah
+        voiceSpeedSlider.addEventListener('input', (e) => {
+            voiceSpeed = parseFloat(e.target.value);
+            localStorage.setItem(VOICE_SPEED_KEY, String(voiceSpeed));
+            updateVoiceSpeedUI();
+        });
+
+        // Tombol reset cepat ke Normal (1x)
+        resetVoiceSpeedBtn.addEventListener('click', () => {
+            voiceSpeed = 1.0;
+            localStorage.setItem(VOICE_SPEED_KEY, '1');
+            updateVoiceSpeedUI();
+            showToast('Kecepatan suara: 1x (Normal)');
+        });
 
         // Perbarui tampilan tombol pilihan suara
         function updateVoiceGenderUI() {
@@ -376,6 +445,7 @@
 
         // Inisialisasi
         window.onload = () => {
+            updateVoiceSpeedUI();
             updateVoiceGenderUI();
             loadHistory();
             initSpeechRecognition();
@@ -647,7 +717,7 @@
             if (selectedVoice) {
                 utterance.voice = selectedVoice;
                 utterance.pitch = 1.0;
-                utterance.rate = 0.95;
+                utterance.rate = voiceSpeed;
             } else {
                 // Jika HP hanya punya 1 suara bawaan untuk bahasa tersebut, sesuaikan nada (pitch)
                 if (langVoices.length > 0) {
@@ -655,10 +725,10 @@
                 }
                 if (voiceGender === 'male') {
                     utterance.pitch = 0.72; // Nada lebih berat (cowok)
-                    utterance.rate = 0.92;
+                    utterance.rate = Math.max(0.5, voiceSpeed * 0.96);
                 } else {
                     utterance.pitch = 1.18; // Nada lebih lembut/tinggi (cewek)
-                    utterance.rate = 0.98;
+                    utterance.rate = Math.min(2.0, voiceSpeed * 1.02);
                 }
             }
 
