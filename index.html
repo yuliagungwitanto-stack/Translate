@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#4f46e5">
+    <title>KEBEK TRANSLATE</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Tesseract.js untuk OCR langsung di HP (tanpa kirim foto ke server) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        html {
+            /* Memperkecil skala dasar agar tampilan lebih lega dan tidak ngezoom di HP */
+            font-size: 14px;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Animasi gelombang suara saat merekam */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .recording-pulse {
+            animation: pulse-ring 1.5s infinite;
+        }
+        /* Animasi loading titik */
+        @keyframes bounce-dot {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+        .dot-1 { animation: bounce-dot 1.4s infinite ease-in-out both; animation-delay: -0.32s; }
+        .dot-2 { animation: bounce-dot 1.4s infinite ease-in-out both; animation-delay: -0.16s; }
+        .dot-3 { animation: bounce-dot 1.4s infinite ease-in-out both; }
+        /* Hilangkan highlight tap default di HP */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col bg-slate-100 text-slate-800 overflow-hidden select-none">
+
+    <!-- Container Utama Fullscreen Mode HP -->
+    <div class="w-full h-full bg-white flex flex-col overflow-hidden">
+        
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white px-3.5 py-2.5 shadow-md z-10 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center shadow-inner">
+                    <i class="ph-bold ph-translate text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-sm tracking-wide leading-tight">KEBEK TRANSLATE</h1>
+                    <p class="text-[10px] text-indigo-100 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full inline-block"></span>
+                        Tersimpan otomatis
+                    </p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-1.5">
+                <!-- Toggle Auto-Play Suara -->
+                <button id="toggleAutoSpeakBtn" title="Putar Suara Otomatis" class="p-2 rounded-lg bg-white/15 hover:bg-white/25 transition-colors flex items-center gap-1 text-xs font-medium">
+                    <i id="autoSpeakIcon" class="ph-fill ph-speaker-high text-base"></i>
+                    <span class="hidden sm:inline" id="autoSpeakText">Auto Suara</span>
+                </button>
+                <!-- Tombol Hapus Semua Riwayat -->
+                <button id="clearHistoryBtn" title="Hapus Semua Riwayat" class="p-2 rounded-lg bg-white/15 hover:bg-red-500/80 transition-colors">
+                    <i class="ph-bold ph-trash text-base"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Bar Pemilihan Bahasa -->
+        <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-2 z-10">
+            <select id="sourceLang" class="flex-1 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
+                <option value="id-ID" data-name="Bahasa Indonesia">🇮🇩 Indonesia</option>
+                <option value="en-US" data-name="Bahasa Inggris">🇺🇸 Inggris</option>
+                <option value="jv-ID" data-name="Bahasa Jawa">☕ Jawa</option>
+                <option value="ja-JP" data-name="Bahasa Jepang">🇯🇵 Jepang</option>
+                <option value="ko-KR" data-name="Bahasa Korea">🇰🇷 Korea</option>
+                <option value="ar-SA" data-name="Bahasa Arab">🇸🇦 Arab</option>
+                <option value="zh-CN" data-name="Bahasa Mandarin">🇨🇳 Mandarin</option>
+                <option value="es-ES" data-name="Bahasa Spanyol">🇪🇸 Spanyol</option>
+                <option value="fr-FR" data-name="Bahasa Prancis">🇫🇷 Prancis</option>
+                <option value="de-DE" data-name="Bahasa Jerman">🇩🇪 Jerman</option>
+            </select>
+
+            <button id="swapLangBtn" title="Tukar Bahasa" class="p-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg border border-indigo-200/70 transition-all active:scale-95">
+                <i class="ph-bold ph-arrows-left-right text-base"></i>
+            </button>
+
+            <select id="targetLang" class="flex-1 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer">
+                <option value="en-US" data-name="Bahasa Inggris" selected>🇺🇸 Inggris</option>
+                <option value="id-ID" data-name="Bahasa Indonesia">🇮🇩 Indonesia</option>
+                <option value="jv-ID" data-name="Bahasa Jawa">☕ Jawa</option>
+                <option value="ja-JP" data-name="Bahasa Jepang">🇯🇵 Jepang</option>
+                <option value="ko-KR" data-name="Bahasa Korea">🇰🇷 Korea</option>
+                <option value="ar-SA" data-name="Bahasa Arab">🇸🇦 Arab</option>
+                <option value="zh-CN" data-name="Bahasa Mandarin">🇨🇳 Mandarin</option>
+                <option value="es-ES" data-name="Bahasa Spanyol">🇪🇸 Spanyol</option>
+                <option value="fr-FR" data-name="Bahasa Prancis">🇫🇷 Prancis</option>
+                <option value="de-DE" data-name="Bahasa Jerman">🇩🇪 Jerman</option>
+            </select>
+        </div>
+
+        <!-- Area Chat & Riwayat Terjemahan -->
+        <main id="chatContainer" class="flex-1 overflow-y-auto p-3 space-y-3 bg-slate-100/60">
+            <!-- Pesan Kosong (Tampil jika belum ada riwayat) -->
+            <div id="emptyState" class="h-full flex flex-col items-center justify-center text-center p-5 text-slate-400">
+                <div class="w-16 h-16 bg-indigo-50 text-indigo-400 rounded-2xl flex items-center justify-center mb-3">
+                    <i class="ph-duotone ph-chats-circle text-4xl"></i>
+                </div>
+                <h2 class="text-slate-700 font-semibold text-sm mb-1">Selamat Datang di KEBEK TRANSLATE</h2>
+                <p class="text-xs max-w-xs">Ketik pesan atau tekan tombol mikrofon untuk mulai menerjemahkan dengan suara. Semua hasil otomatis tersimpan di sini.</p>
+            </div>
+        </main>
+
+        <!-- Notifikasi Status Merekam -->
+        <div id="recordingBanner" class="hidden bg-red-50 border-t border-red-200 px-4 py-2 flex items-center justify-between text-red-600 text-sm font-medium">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 bg-red-500 rounded-full animate-ping"></span>
+                <span>Mendengarkan suara Anda...</span>
+            </div>
+            <span class="text-xs text-red-400">Tekan mic lagi untuk berhenti</span>
+        </div>
+
+        <!-- Area Input Chat & Voice Note -->
+        <footer class="bg-white border-t border-slate-200 p-2.5">
+            <div class="flex items-end gap-1.5">
+                <!-- Input File Tersembunyi untuk Kamera HP -->
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+
+                <!-- Tombol Kamera (Scan & Translate Tulisan) -->
+                <button id="cameraBtn" title="Foto & Terjemahkan Tulisan" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all flex-shrink-0 active:scale-95">
+                    <i class="ph-bold ph-camera text-lg"></i>
+                </button>
+
+                <!-- Tombol Rekam Suara (Voice Note Input) -->
+                <button id="micBtn" title="Input Suara (Voice Note)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all flex-shrink-0 active:scale-95">
+                    <i id="micIcon" class="ph-bold ph-microphone text-lg"></i>
+                </button>
+
+                <!-- Kotak Teks Input -->
+                <div class="flex-1 bg-slate-100 rounded-xl border border-slate-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 transition-all flex items-center px-3 py-0.5">
+                    <textarea id="textInput" rows="1" placeholder="Ketik teks atau gunakan suara..." class="w-full bg-transparent text-slate-800 placeholder-slate-400 text-sm py-1.5 focus:outline-none resize-none max-h-28 select-text"></textarea>
+                </div>
+
+                <!-- Tombol Kirim & Translate -->
+                <button id="sendBtn" title="Terjemahkan" class="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-200 transition-all flex-shrink-0 active:scale-95">
+                    <i class="ph-bold ph-paper-plane-right text-lg"></i>
+                </button>
+            </div>
+            <!-- Catatan Bawah -->
+            <div class="text-center mt-1.5 text-[10px] text-slate-400 font-medium tracking-wide">
+                by@kebek - 081329010779
+            </div>
+        </footer>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
+        <i id="toastIcon" class="ph-fill ph-check-circle text-emerald-400 text-base"></i>
+        <span id="toastMsg">Pesan disalin</span>
+    </div>
+
+    <!-- Modal Panduan Izin Mikrofon -->
+    <div id="micHelpModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-2xl shadow-xl overflow-hidden animate-fade-in">
+            <div class="bg-indigo-600 px-4 py-3 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2 font-bold text-sm">
+                    <i class="ph-fill ph-microphone text-lg"></i>
+                    <span>Cara Izinkan Mikrofon</span>
+                </div>
+                <button id="closeMicModalBtn" class="p-1 rounded-lg hover:bg-white/20 transition-colors">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <div class="p-4 text-xs text-slate-600 space-y-2.5 leading-relaxed">
+                <div id="micHelpLocalFile" class="hidden space-y-2.5">
+                    <p class="text-red-700 font-semibold bg-red-50 border border-red-200 rounded-lg p-2.5">
+                        ⚠️ Anda membuka file langsung dari HP (<code>content://</code>). Browser Android <b>selalu memblokir mikrofon</b> untuk file lokal.
+                    </p>
+                    <p class="font-medium text-slate-800">2 Solusi agar langsung bisa pakai suara:</p>
+                    <ol class="list-decimal pl-4 space-y-1.5">
+                        <li><b>Cara Paling Cepat (Offline):</b> Ketuk kolom chat di bawah, lalu tekan <b>ikon Mikrofon di Keyboard HP</b> Anda (Gboard/Samsung) untuk bicara langsung.</li>
+                        <li><b>Agar Tombol Mic Aplikasi Aktif:</b> File HTML perlu di-hosting lewat alamat <code>https://</code> (misalnya di Netlify Drop, GitHub Pages, atau Vercel).</li>
+                    </ol>
+                </div>
+
+                <div id="micHelpBrowser" class="space-y-2.5">
+                    <p class="text-slate-800 font-medium">Akses mikrofon sedang diblokir oleh browser HP Anda. Ikuti langkah berikut:</p>
+                    <ol class="list-decimal pl-4 space-y-1.5">
+                        <li>Tekan ikon <b>Gembok / Setelan</b> di sebelah kiri alamat website (URL) di atas browser.</li>
+                        <li>Pilih menu <b>Izin (Permissions)</b>.</li>
+                        <li>Aktifkan / pilih <b>Izinkan (Allow)</b> pada bagian <b>Mikrofon</b>.</li>
+                        <li>Muat ulang (refresh) halaman ini lalu tekan tombol mic lagi.</li>
+                    </ol>
+                    <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                        💡 <b>Tips:</b> Jika dibuka dari aplikasi lain (seperti WhatsApp), tekan titik tiga di pojok kanan atas lalu pilih <b>Buka di Chrome</b>.
+                    </p>
+                </div>
+
+                <button id="retryMicBtn" class="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition-colors active:scale-95">
+                    Mengerti / Coba Lagi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Konfigurasi API Gemini
+        const apiKey = ""; // Otomatis disediakan oleh environment
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        // Elemen DOM
+        const chatContainer = document.getElementById('chatContainer');
+        const emptyState = document.getElementById('emptyState');
+        const sourceLangEl = document.getElementById('sourceLang');
+        const targetLangEl = document.getElementById('targetLang');
+        const swapLangBtn = document.getElementById('swapLangBtn');
+        const textInput = document.getElementById('textInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const cameraBtn = document.getElementById('cameraBtn');
+        const cameraInput = document.getElementById('cameraInput');
+        const micBtn = document.getElementById('micBtn');
+        const micIcon = document.getElementById('micIcon');
+        const recordingBanner = document.getElementById('recordingBanner');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+        const toggleAutoSpeakBtn = document.getElementById('toggleAutoSpeakBtn');
+        const autoSpeakIcon = document.getElementById('autoSpeakIcon');
+        const autoSpeakText = document.getElementById('autoSpeakText');
+        const micHelpModal = document.getElementById('micHelpModal');
+        const micHelpLocalFile = document.getElementById('micHelpLocalFile');
+        const micHelpBrowser = document.getElementById('micHelpBrowser');
+        const closeMicModalBtn = document.getElementById('closeMicModalBtn');
+        const retryMicBtn = document.getElementById('retryMicBtn');
+
+        // Deteksi apakah file dibuka sebagai file lokal di HP (content:// atau file://)
+        function isLocalFileProtocol() {
+            return location.protocol === 'content:' || location.protocol === 'file:';
+        }
+
+        // Kontrol Modal Panduan Izin Mikrofon
+        function showMicHelpModal() {
+            if (isLocalFileProtocol()) {
+                micHelpLocalFile.classList.remove('hidden');
+                micHelpBrowser.classList.add('hidden');
+            } else {
+                micHelpLocalFile.classList.add('hidden');
+                micHelpBrowser.classList.remove('hidden');
+            }
+            micHelpModal.classList.remove('hidden');
+        }
+        function hideMicHelpModal() {
+            micHelpModal.classList.add('hidden');
+        }
+        closeMicModalBtn.addEventListener('click', hideMicHelpModal);
+        micHelpModal.addEventListener('click', (e) => {
+            if (e.target === micHelpModal) hideMicHelpModal();
+        });
+        retryMicBtn.addEventListener('click', () => {
+            hideMicHelpModal();
+            if (!isLocalFileProtocol()) {
+                startVoiceWithPermission();
+            }
+        });
+
+        // Meminta izin mikrofon secara eksplisit terlebih dahulu agar popup izin HP muncul
+        async function startVoiceWithPermission() {
+            if (isLocalFileProtocol()) {
+                showMicHelpModal();
+                return;
+            }
+            if (!recognition) {
+                showToast('Input suara tidak didukung di browser ini. Coba gunakan Chrome.', true);
+                return;
+            }
+            if (window.isSecureContext === false && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                showToast('Mikrofon membutuhkan koneksi aman (HTTPS) atau buka lewat Chrome.', true);
+                return;
+            }
+
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    // Langsung hentikan stream dummy, tujuannya hanya memastikan izin sudah diberikan
+                    stream.getTracks().forEach(track => track.stop());
+                } catch (err) {
+                    if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                        showMicHelpModal();
+                        return;
+                    }
+                    // Error lain (mis. perangkat sedang dipakai), tetap coba lanjut ke SpeechRecognition
+                    console.warn('getUserMedia warning:', err);
+                }
+            }
+
+            recognition.lang = sourceLangEl.value;
+            try {
+                recognition.start();
+            } catch (e) {
+                try {
+                    recognition.abort();
+                } catch (_) {}
+                stopRecordingUI();
+                setTimeout(() => {
+                    try {
+                        recognition.start();
+                    } catch (err) {
+                        showMicHelpModal();
+                    }
+                }, 150);
+            }
+        }
+
+        // State Aplikasi
+        const STORAGE_KEY = 'kebek_translate_history';
+        let history = [];
+        let autoSpeak = true;
+        let isRecording = false;
+        let recognition = null;
+
+        // Inisialisasi
+        window.onload = () => {
+            loadHistory();
+            initSpeechRecognition();
+            // Coba aktifkan mikrofon secara otomatis saat aplikasi dibuka
+            setTimeout(() => {
+                autoStartMicIfPermitted();
+            }, 600);
+        };
+
+        // Fungsi memuat riwayat dari localStorage
+        function loadHistory() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    history = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.error("Gagal memuat riwayat", e);
+                history = [];
+            }
+            renderHistory();
+        }
+
+        // Fungsi notifikasi toast
+        let toastTimer = null;
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+            if (!toast || !toastMsg || !toastIcon) return;
+
+            toastMsg.textContent = msg;
+            toastIcon.className = isError
+                ? 'ph-fill ph-warning-circle text-red-400 text-base'
+                : 'ph-fill ph-check-circle text-emerald-400 text-base';
+
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        // Aktifkan mikrofon otomatis jika izin sudah diberikan oleh browser HP
+        async function autoStartMicIfPermitted() {
+            if (!recognition || isRecording) return;
+            if (window.isSecureContext === false && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                return;
+            }
+            try {
+                if (navigator.permissions && navigator.permissions.query) {
+                    const status = await navigator.permissions.query({ name: 'microphone' });
+                    if (status.state === 'granted') {
+                        startVoiceWithPermission();
+                        return;
+                    }
+                    if (status.state === 'prompt') {
+                        // Tunggu sentuhan pertama di layar agar browser HP mengizinkan popup mikrofon
+                        const onFirstTap = (e) => {
+                            // Jangan bentrok jika sentuhan pertama langsung pada tombol mic
+                            if (micBtn && micBtn.contains(e.target)) return;
+                            if (!isRecording) startVoiceWithPermission();
+                            document.removeEventListener('click', onFirstTap);
+                            document.removeEventListener('touchstart', onFirstTap);
+                        };
+                        document.addEventListener('click', onFirstTap, { once: true });
+                        document.addEventListener('touchstart', onFirstTap, { once: true });
+                    }
+                }
+            } catch (e) {
+                console.warn('Auto-start mic check skipped:', e);
+            }
+        }
+
+        function saveHistory() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            } catch (e) {
+                console.error("Gagal menyimpan riwayat", e);
+            }
+        }
+
+        // Render Semua Riwayat Chat
+        function renderHistory() {
+            // Hapus elemen pesan lama (kecuali emptyState)
+            const messages = chatContainer.querySelectorAll('.chat-pair');
+            messages.forEach(m => m.remove());
+
+            if (history.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            history.forEach(item => {
+                appendChatPairToDOM(item);
+            });
+            scrollToBottom();
+        }
+
+        // Tambahkan 1 Pasangan Chat (Asli + Terjemahan) ke DOM
+        function appendChatPairToDOM(item) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'chat-pair flex flex-col gap-2.5';
+            wrapper.dataset.id = item.id;
+
+            const timeStr = new Date(item.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            // Bubble Input User (Kanan)
+            let inputTypeIcon = '<i class="ph-fill ph-chat-text"></i> Chat';
+            if (item.isVoice) inputTypeIcon = '<i class="ph-fill ph-microphone"></i> Voice';
+            if (item.isCamera) inputTypeIcon = '<i class="ph-fill ph-camera"></i> Foto';
+
+            const userBubble = `
+                <div class="flex flex-col items-end">
+                    <div class="max-w-[85%] bg-indigo-600 text-white px-3 py-2 rounded-2xl rounded-tr-sm shadow-sm">
+                        <div class="flex items-center gap-1 text-[9px] text-indigo-200 mb-0.5 font-medium uppercase tracking-wider">
+                            ${inputTypeIcon}
+                            <span>• ${item.sourceLangName}</span>
+                        </div>
+                        ${item.imagePreview ? `<img src="${item.imagePreview}" alt="Foto OCR" class="w-32 h-auto rounded-lg mb-1.5 border border-white/20 object-cover">` : ''}
+                        <p class="text-xs leading-relaxed whitespace-pre-wrap">${escapeHtml(item.originalText)}</p>
+                    </div>
+                    <span class="text-[9px] text-slate-400 mt-0.5 mr-1">${timeStr}</span>
+                </div>
+            `;
+
+            // Bubble Output Terjemahan (Kiri)
+            const safeTranslated = escapeHtml(item.translatedText);
+            const targetBubble = `
+                <div class="flex flex-col items-start">
+                    <div class="max-w-[88%] bg-white border border-slate-200/80 text-slate-800 px-3 py-2.5 rounded-2xl rounded-tl-sm shadow-sm">
+                        <div class="flex items-center justify-between gap-4 text-[9px] text-indigo-600 mb-1 font-semibold uppercase tracking-wider">
+                            <span>${item.targetLangName}</span>
+                            <span class="text-emerald-600 flex items-center gap-0.5"><i class="ph-bold ph-check"></i> Tersimpan</span>
+                        </div>
+                        <p class="text-sm font-medium leading-relaxed whitespace-pre-wrap text-slate-900 mb-2">${safeTranslated}</p>
+                        
+                        <!-- Tombol Aksi Voice Note & Salin -->
+                        <div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                            <button onclick="speakText('${encodeURIComponent(item.translatedText)}', '${item.targetLangCode}')" 
+                                class="flex items-center gap-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors active:scale-95">
+                                <i class="ph-fill ph-play-circle text-sm"></i>
+                                Putar Suara
+                            </button>
+                            <button onclick="copyToClipboard('${encodeURIComponent(item.translatedText)}')" 
+                                class="flex items-center gap-1 bg-slate-50 hover:bg-slate-100 text-slate-600 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors">
+                                <i class="ph-bold ph-copy text-xs"></i>
+                                Salin
+                            </button>
+                            <button onclick="deleteItem(${item.id})" title="Hapus"
+                                class="ml-auto p-1 text-slate-400 hover:text-red-500 rounded-lg transition-colors">
+                                <i class="ph-bold ph-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            wrapper.innerHTML = userBubble + targetBubble;
+            chatContainer.appendChild(wrapper);
+        }
+
+        // Scroll ke bawah otomatis
+        function scrollToBottom() {
+            chatContainer.scrollTo({
+                top: chatContainer.scrollHeight,
+                behavior: 'smooth'
+            });
+        }
+
+        // Escape HTML untuk keamanan
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Auto-resize textarea
+        textInput.addEventListener('input', () => {
+            textInput.style.height = 'auto';
+            textInput.style.height = (textInput.scrollHeight) + 'px';
+        });
+
+        // Kirim dengan tombol Enter
+        textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleTranslate(false);
+            }
+        });
+
+        sendBtn.addEventListener('click', () => handleTranslate(false));
+
+        // Tukar Bahasa
+        swapLangBtn.addEventListener('click', () => {
+            const temp = sourceLangEl.value;
+            sourceLangEl.value = targetLangEl.value;
+            targetLangEl.value = temp;
+            showToast('Bahasa ditukar');
+        });
+
+        // Toggle Auto-Speak
+        toggleAutoSpeakBtn.addEventListener('click', () => {
+            autoSpeak = !autoSpeak;
+            autoSpeakIcon.className = autoSpeak ? 'ph-fill ph-speaker-high text-lg' : 'ph-fill ph-speaker-slash text-lg opacity-70';
+            autoSpeakText.textContent = autoSpeak ? 'Auto Suara' : 'Suara Mati';
+            showToast(autoSpeak ? 'Suara otomatis aktif' : 'Suara otomatis dimatikan');
+        });
+
+        // Hapus Semua Riwayat
+        clearHistoryBtn.addEventListener('click', () => {
+            if (history.length === 0) return;
+            history = [];
+            saveHistory();
+            renderHistory();
+            showToast('Semua riwayat dihapus');
+        });
+
+        // Hapus 1 Item Riwayat
+        window.deleteItem = function(id) {
+            history = history.filter(item => item.id !== id);
+            saveHistory();
+            renderHistory();
+            showToast('Riwayat dihapus');
+        };
+
+        // Salin ke Clipboard (kompatibel dengan iFrame)
+        window.copyToClipboard = function(encodedText) {
+            const text = decodeURIComponent(encodedText);
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Teks berhasil disalin');
+            } catch (err) {
+                showToast('Gagal menyalin teks', true);
+            }
+            document.body.removeChild(textarea);
+        };
+
+        // Text-to-Speech (Output Voice Note)
+        window.speakText = function(encodedText, langCode) {
+            const text = decodeURIComponent(encodedText);
+            if (!('speechSynthesis' in window)) {
+                showToast('Browser tidak mendukung output suara', true);
+                return;
+            }
+            window.speechSynthesis.cancel(); // Hentikan suara sebelumnya
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = langCode;
+            utterance.rate = 0.95; // Sedikit lebih jelas
+            window.speechSynthesis.speak(utterance);
+        };
+
+        // Fungsi untuk membuka kunci (unlock) audio di browser HP
+        // Harus dipanggil langsung di dalam event klik/tap pengguna
+        function unlockAudioForMobile() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const silentUtterance = new SpeechSynthesisUtterance('');
+                silentUtterance.volume = 0;
+                window.speechSynthesis.speak(silentUtterance);
+            }
+        }
+
+        // Helper Fetch dengan Exponential Backoff (Coba Ulang Otomatis)
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            let lastError;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return response;
+                    }
+                    // Jika rate limit (429) atau server error (5xx), coba ulang
+                    if (response.status === 429 || response.status >= 500) {
+                        const errData = await response.json().catch(() => ({}));
+                        lastError = new Error(errData?.error?.message || `Server sibuk (${response.status})`);
+                        await new Promise(res => setTimeout(res, 1000 * Math.pow(2, i)));
+                        continue;
+                    }
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData?.error?.message || `Gagal menghubungi server (${response.status})`);
+                } catch (err) {
+                    lastError = err;
+                    if (i < maxRetries - 1) {
+                        await new Promise(res => setTimeout(res, 1000 * Math.pow(2, i)));
+                    }
+                }
+            }
+            throw lastError || new Error('Gagal menghubungi server');
+        }
+
+        // Fungsi Penerjemah Utama (Otomatis pakai Fallback Publik jika API Gemini gagal / tanpa API Key)
+        async function translateTextUniversal(text, sourceLangCode, targetLangCode, sourceLangName, targetLangName) {
+            // 1. Coba Gemini API terlebih dahulu (jika apiKey tersedia atau di dalam environment editor)
+            try {
+                if (apiKey || window.location.hostname.includes('google') || window.location.hostname.includes('idx')) {
+                    const payload = {
+                        contents: [{
+                            parts: [{
+                                text: `Terjemahkan teks berikut dari ${sourceLangName} ke ${targetLangName}. Berikan HANYA hasil terjemahan yang natural dan akurat tanpa penjelasan tambahan atau tanda kutip:\n\n${text}`
+                            }]
+                        }]
+                    };
+
+                    const response = await fetchWithRetry(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }, 1);
+
+                    const result = await response.json();
+                    const geminiText = result.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                    if (geminiText) return geminiText;
+                }
+            } catch (e) {
+                console.warn('Gemini tidak tersedia, beralih ke server terjemahan publik...', e);
+            }
+
+            // 2. Jalur Utama/Cadangan untuk HP (Gratis, Tanpa API Key) menggunakan MyMemory API
+            const src = sourceLangCode.split('-')[0];
+            const tgt = targetLangCode.split('-')[0];
+            const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${src}|${tgt}`;
+            
+            const res = await fetch(myMemoryUrl);
+            if (!res.ok) {
+                throw new Error('Koneksi ke server terjemahan gagal. Periksa internet HP Anda.');
+            }
+            const data = await res.json();
+            if (data && data.responseData && data.responseData.translatedText) {
+                return data.responseData.translatedText;
+            }
+            throw new Error('Tidak mendapatkan hasil terjemahan.');
+        }
+
+        // Proses Terjemahan dengan Gemini API
+        async function handleTranslate(isVoiceInput = false) {
+            const text = textInput.value.trim();
+            if (!text) return;
+
+            // Buka kunci audio agar suara bisa langsung menyala setelah fetch selesai
+            if (autoSpeak) {
+                unlockAudioForMobile();
+            }
+
+            const srcOption = sourceLangEl.options[sourceLangEl.selectedIndex];
+            const tgtOption = targetLangEl.options[targetLangEl.selectedIndex];
+            const sourceLangName = srcOption.dataset.name;
+            const targetLangName = tgtOption.dataset.name;
+            const sourceLangCode = srcOption.value;
+            const targetLangCode = tgtOption.value;
+
+            // Reset input
+            textInput.value = '';
+            textInput.style.height = 'auto';
+            emptyState.classList.add('hidden');
+
+            // Tampilkan indikator loading di chat
+            const loadingEl = document.createElement('div');
+            loadingEl.className = 'flex items-center gap-2 bg-white border border-slate-200 px-4 py-3 rounded-2xl rounded-tl-sm w-fit shadow-sm';
+            loadingEl.innerHTML = `
+                <span class="text-xs text-slate-500 font-medium mr-1">Menerjemahkan</span>
+                <div class="w-1.5 h-1.5 bg-indigo-500 rounded-full dot-1"></div>
+                <div class="w-1.5 h-1.5 bg-indigo-500 rounded-full dot-2"></div>
+                <div class="w-1.5 h-1.5 bg-indigo-500 rounded-full dot-3"></div>
+            `;
+            chatContainer.appendChild(loadingEl);
+            scrollToBottom();
+
+            try {
+                const translatedText = await translateTextUniversal(
+                    text,
+                    sourceLangCode,
+                    targetLangCode,
+                    sourceLangName,
+                    targetLangName
+                );
+
+                loadingEl.remove();
+
+                const newItem = {
+                    id: Date.now(),
+                    timestamp: new Date().toISOString(),
+                    originalText: text,
+                    translatedText: translatedText,
+                    sourceLangName: sourceLangName,
+                    targetLangName: targetLangName,
+                    targetLangCode: targetLangCode,
+                    isVoice: isVoiceInput,
+                    isCamera: false
+                };
+
+                history.push(newItem);
+                saveHistory();
+                appendChatPairToDOM(newItem);
+                scrollToBottom();
+
+                // Putar suara otomatis jika diaktifkan
+                if (autoSpeak) {
+                    speakText(encodeURIComponent(translatedText), targetLangCode);
+                }
+
+            } catch (error) {
+                loadingEl.remove();
+                showToast('Gagal menerjemahkan: ' + (error.message || 'Coba lagi'), true);
+                console.error(error);
+            }
+        }
+
+        // Fungsi Kompresi & Peningkatan Kontras (Grayscale) agar OCR Tesseract jauh lebih akurat
+        function compressImage(file, maxWidth = 1280, quality = 0.85, enhanceForOcr = false) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        // Jika untuk OCR, ubah ke grayscale dan tingkatkan kontras agar tulisan lebih tajam
+                        if (enhanceForOcr) {
+                            const imageData = ctx.getImageData(0, 0, width, height);
+                            const data = imageData.data;
+                            const contrast = 1.4; // Faktor penguat kontras
+                            for (let i = 0; i < data.length; i += 4) {
+                                const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                                const adjusted = Math.min(255, Math.max(0, contrast * (gray - 128) + 128));
+                                data[i] = data[i + 1] = data[i + 2] = adjusted;
+                            }
+                            ctx.putImageData(imageData, 0, 0);
+                        }
+
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        resolve(dataUrl.split(',')[1]);
+                    };
+                    img.onerror = () => reject(new Error('Gagal memuat gambar'));
+                    img.src = event.target.result;
+                };
+                reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Pemetaan kode bahasa aplikasi ke kode bahasa Tesseract.js
+        function getTesseractLang(langCode) {
+            const map = {
+                'id-ID': 'ind+eng',
+                'en-US': 'eng+ind',
+                'jv-ID': 'ind+eng',
+                'ja-JP': 'jpn+eng',
+                'ko-KR': 'kor+eng',
+                'ar-SA': 'ara+eng',
+                'zh-CN': 'chi_sim+eng',
+                'es-ES': 'spa+eng',
+                'fr-FR': 'fra+eng',
+                'de-DE': 'deu+eng'
+            };
+            return map[langCode] || 'eng+ind';
+        }
+
+        // Fungsi Tombol Kamera (Membuka Kamera HP)
+        cameraBtn.addEventListener('click', () => {
+            if (autoSpeak) {
+                unlockAudioForMobile();
+            }
+            cameraInput.click();
+        });
+
+        // Proses Gambar dari Kamera dengan Tesseract.js (OCR langsung di HP)
+        cameraInput.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            // Reset input agar foto yang sama bisa dipilih ulang jika perlu
+            cameraInput.value = '';
+
+            const srcOption = sourceLangEl.options[sourceLangEl.selectedIndex];
+            const tgtOption = targetLangEl.options[targetLangEl.selectedIndex];
+            const sourceLangName = srcOption.dataset.name;
+            const targetLangName = tgtOption.dataset.name;
+            const sourceLangCode = srcOption.value;
+            const targetLangCode = tgtOption.value;
+            const ocrLang = getTesseractLang(sourceLangCode);
+
+            emptyState.classList.add('hidden');
+
+            // Tampilkan indikator loading di chat
+            const loadingEl = document.createElement('div');
+            loadingEl.className = 'flex items-center gap-2 bg-white border border-slate-200 px-4 py-3 rounded-2xl rounded-tl-sm w-fit shadow-sm';
+            loadingEl.innerHTML = `
+                <i class="ph-bold ph-camera text-indigo-500 text-sm"></i>
+                <span id="ocrStatusText" class="text-xs text-slate-500 font-medium mr-1">Mempertajam foto...</span>
+                <div class="w-1.5 h-1.5 bg-indigo-500 rounded-full dot-1"></div>
+                <div class="w-1.5 h-1.5 bg-indigo-500 rounded-full dot-2"></div>
+                <div class="w-1.5 h-1.5 bg-indigo-500 rounded-full dot-3"></div>
+            `;
+            chatContainer.appendChild(loadingEl);
+            scrollToBottom();
+
+            const statusTextEl = loadingEl.querySelector('#ocrStatusText');
+
+            try {
+                // 1a. Buat thumbnail kecil untuk preview di chat
+                const thumbBase64 = await compressImage(file, 320, 0.6, false);
+                const thumbDataUrl = `data:image/jpeg;base64,${thumbBase64}`;
+
+                // 1b. Kompres & tingkatkan kontras (grayscale) agar Tesseract membaca jauh lebih akurat
+                const ocrBase64 = await compressImage(file, 1280, 0.85, true);
+                const ocrDataUrl = `data:image/jpeg;base64,${ocrBase64}`;
+
+                // 2. Baca teks langsung di HP menggunakan Tesseract.js sesuai bahasa sumber
+                const { data: { text: detectedText } } = await Tesseract.recognize(
+                    ocrDataUrl,
+                    ocrLang,
+                    {
+                        logger: m => {
+                            if (statusTextEl) {
+                                if (m.status === 'loading language traineddata') {
+                                    statusTextEl.textContent = 'Menyiapkan kamus bahasa...';
+                                } else if (m.status === 'recognizing text') {
+                                    const pct = Math.round(m.progress * 100);
+                                    statusTextEl.textContent = `Membaca tulisan (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                );
+
+                // Bersihkan spasi berlebih & baris kosong ganda
+                const cleanedText = (detectedText || '').replace(/\n{3,}/g, '\n\n').trim();
+
+                if (!cleanedText) {
+                    loadingEl.remove();
+                    showToast('Tidak ada tulisan yang terbaca di foto', true);
+                    return;
+                }
+
+                // 3. Terjemahkan teks hasil OCR sebagai teks biasa
+                if (statusTextEl) {
+                    statusTextEl.textContent = 'Menerjemahkan...';
+                }
+
+                const translatedText = await translateTextUniversal(
+                    cleanedText,
+                    sourceLangCode,
+                    targetLangCode,
+                    sourceLangName,
+                    targetLangName
+                );
+
+                loadingEl.remove();
+
+                const newItem = {
+                    id: Date.now(),
+                    timestamp: new Date().toISOString(),
+                    originalText: cleanedText,
+                    translatedText: translatedText,
+                    sourceLangName: sourceLangName,
+                    targetLangName: targetLangName,
+                    targetLangCode: targetLangCode,
+                    isVoice: false,
+                    isCamera: true,
+                    imagePreview: thumbDataUrl
+                };
+
+                history.push(newItem);
+                saveHistory();
+                appendChatPairToDOM(newItem);
+                scrollToBottom();
+
+                // Putar suara otomatis jika diaktifkan
+                if (autoSpeak) {
+                    speakText(encodeURIComponent(translatedText), targetLangCode);
+                }
+
+            } catch (error) {
+                loadingEl.remove();
+                showToast('Gagal memproses foto: ' + (error.message || 'Coba lagi'), true);
+                console.error(error);
+            }
+        });
+
+        // Inisialisasi Speech-to-Text (Input Voice Note)
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                micBtn.classList.add('opacity-50');
+                micBtn.title = "Browser Anda tidak mendukung input suara";
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+
+            recognition.onstart = () => {
+                isRecording = true;
+                micBtn.className = 'p-2.5 rounded-xl bg-red-500 text-white transition-all flex-shrink-0 recording-pulse';
+                micIcon.className = 'ph-fill ph-stop text-lg';
+                recordingBanner.classList.remove('hidden');
+            };
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                textInput.value = transcript;
+                textInput.style.height = 'auto';
+                textInput.style.height = (textInput.scrollHeight) + 'px';
+            };
+
+            recognition.onerror = (event) => {
+                stopRecordingUI();
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    showMicHelpModal();
+                } else if (event.error === 'network') {
+                    showToast('Koneksi internet bermasalah untuk input suara.', true);
+                } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                    showToast('Gagal menangkap suara: ' + event.error, true);
+                }
+            };
+
+            recognition.onend = () => {
+                stopRecordingUI();
+                // Otomatis terjemahkan setelah selesai bicara jika ada teks
+                if (textInput.value.trim().length > 0) {
+                    handleTranslate(true);
+                }
+            };
+        }
+
+        function stopRecordingUI() {
+            isRecording = false;
+            micBtn.className = 'p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all flex-shrink-0 active:scale-95';
+            micIcon.className = 'ph-bold ph-microphone text-lg';
+            recordingBanner.classList.add('hidden');
+        }
+
+        micBtn.addEventListener('click', () => {
+            if (!recognition) {
+                showToast('Input suara tidak didukung di browser ini. Coba gunakan Chrome.', true);
+                return;
+            }
+            if (isRecording) {
+                try {
+                    recognition.stop();
+                } catch (e) {
+                    stopRecordingUI();
+                }
+            } else {
+                startVoiceWithPermission();
+            }
+        });
+    </script>
+</body>
+</html>
